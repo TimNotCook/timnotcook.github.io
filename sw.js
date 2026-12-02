@@ -15,7 +15,7 @@ self.addEventListener('activate', function (e) {
     return Promise.all(keys.filter(function (k) { return k.indexOf('timnotcook-root-') === 0 && k !== CACHE; }).map(function (k) {
       return caches.delete(k);
     }));
-  }).then(function () { return self.clients.claim(); }));
+  }));
 });
 
 self.addEventListener('fetch', function (e) {
