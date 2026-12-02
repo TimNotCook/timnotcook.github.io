@@ -1,0 +1,24 @@
+{
+  "name": "SAT Math Prep · 真题练习",
+  "short_name": "SAT Math",
+  "description": "SAT 数学真题练习、讲义复习、单元抽查、官方模考与错题回顾。支持离线使用。",
+  "lang": "zh-CN",
+  "id": "/SAT-Math/drill.html",
+  "start_url": "/SAT-Math/drill.html?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "any",
+  "background_color": "#f7f9fc",
+  "theme_color": "#2563eb",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {"src": "/SAT-Math/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/SAT-Math/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/SAT-Math/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "继续真题练习", "short_name": "练习", "url": "/SAT-Math/drill.html", "icons": [{"src": "/SAT-Math/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "错题回顾", "short_name": "错题", "url": "/SAT-Math/wrong.html", "icons": [{"src": "/SAT-Math/icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

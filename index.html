@@ -1,7 +1,28 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/SAT-Math/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SAT Math">
 <title>SAT Math · 入口</title>
-<script>location.replace('/SAT-Math/' + location.search + location.hash);</script>
+<script>
+(function () {
+  var target = '/SAT-Math/' + location.search + location.hash;
+  var moved = false;
+  function go() { if (!moved) { moved = true; location.replace(target); } }
+  /* 先把根域壳页缓存下来，再跳转；离线从主屏幕打开根域时才有东西可拿。 */
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .then(go, go);
+      setTimeout(go, 1400);
+      return;
+    }
+  } catch (e) {}
+  go();
+})();
+</script>
 <noscript><meta http-equiv="refresh" content="0;url=/SAT-Math/"></noscript>
 </head><body style="margin:0;display:grid;place-items:center;min-height:100vh;font:15px/1.7 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;color:#475569;background:#f8fafc">
 <p>正在进入 SAT Math… <a href="/SAT-Math/" style="color:#2563eb">手动进入</a></p>
