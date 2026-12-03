@@ -73,21 +73,16 @@ function withTimeout(req, ms) {
   });
 }
 function appFallback(req) {
-  /* 根域 PWA 的 scope 是 /，会先接管 /SAT-Math/ 的首次导航。
-     之前这里是裸 fetch：网络卡住时 Safari 就一直白屏。
-     导航优先拿项目缓存，没有缓存再给 4.5 秒上限；素材同样限时。 */
-  if (req.mode === 'navigate') {
-    return cachedApp(req).then(function (m) {
-      if (m) return m;
-      return withTimeout(req, 4500).catch(function () { return offlineNotice(); });
-    });
-  }
-  return withTimeout(req, 4000).then(function (res) {
-    return res;
+  /* 项目页优先读 SAT-Math 自己的缓存；没有缓存就直连网络。
+     这里绝不能再给素材加 4 秒硬超时：folder-backup.js 这类脚本稍慢就被
+     掐成 504，bootShield 会直接报“脚本没加载下来”，首屏反而废掉。 */
+  return cachedApp(req).then(function (m) {
+    return m || fetch(req);
   }).catch(function () {
-    return cachedApp(req).then(function (m) { return m || new Response('', { status: 504 }); });
+    return req.mode === 'navigate' ? offlineNotice() : new Response('', { status: 504 });
   });
 }
+
 function rootFetch(req) {
   return fetch(req).then(function (res) {
     if (res && res.ok) {
