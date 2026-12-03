@@ -14,9 +14,10 @@
   /* 先把根域壳页缓存下来，再跳转；离线从主屏幕打开根域时才有东西可拿。 */
   try {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
-        .then(go, go);
-      setTimeout(go, 1400);
+      /* 注册交给浏览器后台完成，页面立刻跳；否则根域 SW 先接管首次
+         /SAT-Math/ 导航，弱网下会把用户卡在根域白屏。 */
+      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(function () {});
+      go();
       return;
     }
   } catch (e) {}

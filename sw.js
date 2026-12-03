@@ -57,11 +57,16 @@ function offlineNotice() {
     '<p><a href="/SAT-Math/offline.html" style="color:#2563eb">打开离线设置</a> · <a href="/SAT-Math/drill.html" style="color:#2563eb">重试练习页</a></p></body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 function withTimeout(req, ms) {
+  /* 必须连 body 一起限时：只等 fetch resolve 时，服务器头回来了但 CSS/JS
+     的 body 挂住，浏览器仍会卡在 render-blocking，页面照样白。 */
   return new Promise(function (resolve, reject) {
     var ctrl = new AbortController();
     var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} reject(new Error('timeout')); }, ms);
     fetch(req, { signal: ctrl.signal }).then(function (res) {
-      clearTimeout(timer); resolve(res);
+      return res.arrayBuffer().then(function (buf) {
+        clearTimeout(timer);
+        resolve(new Response(buf, { status: res.status, statusText: res.statusText, headers: res.headers }));
+      });
     }).catch(function (err) {
       clearTimeout(timer); reject(err);
     });
