@@ -1,7 +1,7 @@
 /* 根域 timnotcook.github.io 的离线壳：
    只缓存根入口页。离线打开根域时先拿这份 HTML，再跳 /SAT-Math/；
    后者由 SAT-Math 自己的 Service Worker 接管，已缓存就能进练习。 */
-var CACHE = 'timnotcook-root-v2';
+var CACHE = 'timnotcook-root-v3';
 var ROOT = '/';
 
 self.addEventListener('install', function (e) {
@@ -23,8 +23,46 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (req.mode !== 'navigate' || url.pathname !== ROOT) return;
-  e.respondWith(fetch(req).then(function (res) {
+  var isRoot = req.mode === 'navigate' && url.pathname === ROOT;
+  var isApp = url.pathname.indexOf('/SAT-Math/') === 0;
+  if (!isRoot && !isApp) return;
+  e.respondWith((isApp ? appFallback(req) : rootFetch(req)));
+});
+
+/* 从 SAT-Math 自己的缓存里找同路径资源。根域安装的 PWA 在项目 SW 还没接管时，
+   离线请求会先落到这里；找得到就直接回，避免 Safari 只给一片白。 */
+function cachedApp(req) {
+  return caches.keys().then(function (keys) {
+    var app = keys.filter(function (k) { return /^satmath(?:-|$)/.test(k) && k.indexOf('engine') < 0; });
+    return app.reduce(function (p, k) {
+      return p.then(function (found) {
+        if (found) return found;
+        return caches.open(k).then(function (c) { return c.match(req, { ignoreSearch: true }); });
+      });
+    }, Promise.resolve(null)).then(function (m) {
+      if (m) return m;
+      /* 根路径 /SAT-Math/ 没缓存时，退到练习页；项目页通常会缓存它。 */
+      if (req.mode === 'navigate') {
+        return caches.match('/SAT-Math/drill.html', { ignoreSearch: true });
+      }
+      return null;
+    });
+  }).catch(function () { return null; });
+}
+function offlineNotice() {
+  return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>SAT Math · 离线</title><body style="margin:0;padding:40px 24px;font:16px/1.8 -apple-system,BlinkMacSystemFont,\'PingFang SC\',sans-serif;color:#334155;background:#f8fafc">' +
+    '<h1 style="font-size:20px;color:#1a2d5a">SAT Math 还没下载离线包</h1>' +
+    '<p>这台设备上还没有完整的离线包。请先联网打开一次，再到「设置 → 离线」点“补全离线包”。</p>' +
+    '<p><a href="/SAT-Math/offline.html" style="color:#2563eb">打开离线设置</a> · <a href="/SAT-Math/drill.html" style="color:#2563eb">重试练习页</a></p></body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+function appFallback(req) {
+  return fetch(req).catch(function () {
+    return cachedApp(req).then(function (m) { return m || (req.mode === 'navigate' ? offlineNotice() : new Response('', { status: 504 })); });
+  });
+}
+function rootFetch(req) {
+  return fetch(req).then(function (res) {
     if (res && res.ok) {
       var copy = res.clone();
       caches.open(CACHE).then(function (c) { c.put(ROOT, copy); });
@@ -32,9 +70,7 @@ self.addEventListener('fetch', function (e) {
     return res;
   }).catch(function () {
     return caches.match(ROOT).then(function (m) {
-      return m || new Response('<!doctype html><meta charset="utf-8"><title>离线</title><body style="font:16px system-ui;padding:40px">' +
-        '<h1 style="font-size:19px">离线</h1><p>根入口还没有缓存。联网打开一次后再试。</p>' +
-        '<p><a href="/SAT-Math/drill.html">直接去练习页</a></p></body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      return m || offlineNotice();
     });
-  }));
-});
+  });
+}
