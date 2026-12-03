@@ -56,9 +56,31 @@ function offlineNotice() {
     '<p>这台设备上还没有完整的离线包。请先联网打开一次，再到「设置 → 离线」点“补全离线包”。</p>' +
     '<p><a href="/SAT-Math/offline.html" style="color:#2563eb">打开离线设置</a> · <a href="/SAT-Math/drill.html" style="color:#2563eb">重试练习页</a></p></body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
+function withTimeout(req, ms) {
+  return new Promise(function (resolve, reject) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} reject(new Error('timeout')); }, ms);
+    fetch(req, { signal: ctrl.signal }).then(function (res) {
+      clearTimeout(timer); resolve(res);
+    }).catch(function (err) {
+      clearTimeout(timer); reject(err);
+    });
+  });
+}
 function appFallback(req) {
-  return fetch(req).catch(function () {
-    return cachedApp(req).then(function (m) { return m || (req.mode === 'navigate' ? offlineNotice() : new Response('', { status: 504 })); });
+  /* 根域 PWA 的 scope 是 /，会先接管 /SAT-Math/ 的首次导航。
+     之前这里是裸 fetch：网络卡住时 Safari 就一直白屏。
+     导航优先拿项目缓存，没有缓存再给 4.5 秒上限；素材同样限时。 */
+  if (req.mode === 'navigate') {
+    return cachedApp(req).then(function (m) {
+      if (m) return m;
+      return withTimeout(req, 4500).catch(function () { return offlineNotice(); });
+    });
+  }
+  return withTimeout(req, 4000).then(function (res) {
+    return res;
+  }).catch(function () {
+    return cachedApp(req).then(function (m) { return m || new Response('', { status: 504 }); });
   });
 }
 function rootFetch(req) {
