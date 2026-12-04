@@ -1,12 +1,19 @@
 /* 根域 timnotcook.github.io 的离线壳：
    只缓存根入口页。离线打开根域时先拿这份 HTML，再跳 /SAT-Math/；
    后者由 SAT-Math 自己的 Service Worker 接管，已缓存就能进练习。 */
-var CACHE = 'timnotcook-root-v3';
+var CACHE = 'timnotcook-root-v4';
 var ROOT = '/';
+/* 根域壳页也要缓存 SAT-Math 的入口页：只缓存 '/' 时，离线从主屏幕打开根域，
+   跳到 /SAT-Math/ 会落到 offlineNotice。入口页在，至少能进应用壳；
+   后续脚本/题库由 SAT-Math 自己的缓存或网络补齐。 */
+var APP_ENTRY = '/SAT-Math/index.html';
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return c.addAll([ROOT]).catch(function () {});
+    /* 分开缓存：SAT-Math 入口页 404/超时时，根入口页仍要能离线打开。 */
+    return c.addAll([ROOT]).catch(function () {}).then(function () {
+      return c.add(APP_ENTRY).catch(function () {});
+    });
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -41,9 +48,11 @@ function cachedApp(req) {
       });
     }, Promise.resolve(null)).then(function (m) {
       if (m) return m;
-      /* 根路径 /SAT-Math/ 没缓存时，退到练习页；项目页通常会缓存它。 */
+      /* 根路径 /SAT-Math/ 没缓存时，先退入口页，再退练习页。 */
       if (req.mode === 'navigate') {
-        return caches.match('/SAT-Math/drill.html', { ignoreSearch: true });
+        return caches.match('/SAT-Math/index.html', { ignoreSearch: true }).then(function (index) {
+          return index || caches.match('/SAT-Math/drill.html', { ignoreSearch: true });
+        });
       }
       return null;
     });
