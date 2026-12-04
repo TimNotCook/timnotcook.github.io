@@ -1,7 +1,7 @@
 /* 根域 timnotcook.github.io 的离线壳：
    只缓存根入口页。离线打开根域时先拿这份 HTML，再跳 /SAT-Math/；
    后者由 SAT-Math 自己的 Service Worker 接管，已缓存就能进练习。 */
-var CACHE = 'timnotcook-root-v4';
+var CACHE = 'timnotcook-root-v5';
 var ROOT = '/';
 /* 根域壳页也要缓存 SAT-Math 的入口页：只缓存 '/' 时，离线从主屏幕打开根域，
    跳到 /SAT-Math/ 会落到 offlineNotice。入口页在，至少能进应用壳；
@@ -96,7 +96,14 @@ function rootFetch(req) {
   return fetch(req).then(function (res) {
     if (res && res.ok) {
       var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(ROOT, copy); });
+      caches.open(CACHE).then(function (c) {
+        c.put(ROOT, copy);
+        /* 每次在线打开根域都顺手刷新 SAT 入口页，避免 root 壳装好以后
+           SAT 发了新版，根域缓存里的入口页还停在旧版本。 */
+        fetch(APP_ENTRY, { cache: 'reload' }).then(function (r) {
+          if (r && r.ok) c.put(APP_ENTRY, r);
+        }).catch(function () {});
+      });
     }
     return res;
   }).catch(function () {
